@@ -1,0 +1,29 @@
+
+DAY 1 - DATA QUALITY SUMMARY
+
+1. Total CSV datasets inspected: 10
+
+2. Missing values:
+   - 04_monthly_sip_inflows.csv
+   - Column: yoy_growth_pct
+   - Missing values: 12
+   - These represent Jan-Dec 2022. Preserved as NaN.
+
+3. Duplicate records:
+   - No exact duplicate rows found in the 10 datasets.
+
+4. Negative values:
+   - 07_scheme_performance.csv
+   - Column: max_drawdown_pct
+   - Negative values are expected for drawdown metrics.
+
+5. AMFI scheme code validation:
+   - Unique fund codes: 40
+   - Unique NAV codes: 40
+   - Missing codes: 0
+   - Validation: Passed.
+
+6. Live NAV ingestion:
+   - HDFC Top 100: fetched successfully.
+   - Five additional schemes: fetched successfully.
+   - All six NAV CSV files saved in data/raw/.
