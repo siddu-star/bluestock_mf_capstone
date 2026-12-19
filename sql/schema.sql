@@ -265,3 +265,394 @@ OPTION (MAXRECURSION 0);
 
 SELECT COUNT(*) AS total_dates
 FROM dim_date;
+
+CREATE TABLE stg_nav_history (
+    amfi_code BIGINT,
+    date DATE,
+    nav DECIMAL(18,4)
+);
+
+BULK INSERT stg_nav_history
+FROM 
+'C:\bluestock_mf_capstone\data\processed\02_ nav_history.csv'
+WITH (
+    FIRSTROW = 2,
+    FIELDTERMINATOR = ',',
+    ROWTERMINATOR = '0x0a',
+    TABLOCK,
+    CODEPAGE = '65001'
+);
+
+SELECT
+    COUNT(*) AS total_records,
+    MIN(date) AS earliest_date,
+    MAX(date) AS latest_date
+FROM stg_nav_history;
+
+DECLARE @StartDate DATE = (
+    SELECT MIN(date) FROM stg_nav_history
+);
+
+DECLARE @EndDate DATE = (
+    SELECT MAX(date) FROM stg_nav_history
+);
+
+WITH DateRange AS (
+    SELECT @StartDate AS DateValue
+
+    UNION ALL
+
+    SELECT DATEADD(DAY, 1, DateValue)
+    FROM DateRange
+    WHERE DateValue < @EndDate
+)
+INSERT INTO dim_date (
+    date_key, day, month, month_name, quarter, year
+)
+SELECT
+    d.DateValue,
+    DAY(d.DateValue),
+    MONTH(d.DateValue),
+    DATENAME(MONTH, d.DateValue),
+    DATEPART(QUARTER, d.DateValue),
+    YEAR(d.DateValue)
+FROM DateRange d
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM dim_date dd
+    WHERE dd.date_key = d.DateValue
+)
+OPTION (MAXRECURSION 0);
+
+
+
+
+SELECT COUNT(*) AS missing_dates
+FROM stg_nav_history s
+LEFT JOIN dim_date d
+    ON s.date = d.date_key
+WHERE d.date_key IS NULL;
+
+
+SELECT COUNT(*) AS missing_funds
+FROM stg_nav_history s
+LEFT JOIN dim_fund f
+    ON s.amfi_code = f.amfi_code
+WHERE f.amfi_code IS NULL;
+
+
+SELECT COUNT(*) AS duplicate_records
+FROM (
+    SELECT amfi_code, date
+    FROM stg_nav_history
+    GROUP BY amfi_code, date
+    HAVING COUNT(*) > 1
+) AS duplicates;
+
+
+INSERT INTO fact_nav (
+    amfi_code,
+    date_key,
+    nav
+)
+SELECT
+    amfi_code,
+    date,
+    nav
+FROM stg_nav_history;
+
+
+CREATE TABLE stg_transactions (
+    investor_id VARCHAR(20),
+    transaction_date DATE,
+    amfi_code BIGINT,
+    transaction_type VARCHAR(30),
+    amount_inr DECIMAL(18,2),
+    state VARCHAR(100),
+    city VARCHAR(100),
+    city_tier VARCHAR(20),
+    age_group VARCHAR(30),
+    gender VARCHAR(20),
+    annual_income_lakh DECIMAL(10,2),
+    payment_mode VARCHAR(50),
+    kyc_status VARCHAR(30)
+);
+
+
+
+BULK INSERT stg_transactions
+FROM 'C:\bluestock_mf_capstone\data\processed\08_investor_transactions.csv'
+WITH (
+    FIRSTROW = 2,
+    FIELDTERMINATOR = ',',
+    ROWTERMINATOR = '0x0a',
+    TABLOCK,
+    CODEPAGE = '65001'
+);
+
+
+SELECT
+    COUNT(*) AS total_records,
+    MIN(transaction_date) AS earliest_date,
+    MAX(transaction_date) AS latest_date
+FROM stg_transactions;
+
+
+SELECT
+    transaction_type,
+    COUNT(*) AS total_records
+FROM stg_transactions
+GROUP BY transaction_type;
+
+SELECT COLUMN_NAME
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME = 'stg_transactions'
+ORDER BY ORDINAL_POSITION;
+
+
+select count(*) from stg_transactions
+
+
+TRUNCATE TABLE stg_transactions;
+
+BULK INSERT stg_transactions
+FROM 'C:\bluestock_mf_capstone\data\processed\08_investor_transactions.xlsx'
+WITH (
+    FIRSTROW = 2,
+    FIELDTERMINATOR = ',',
+    ROWTERMINATOR = '0x0a',
+    TABLOCK,
+    CODEPAGE = '65001'
+);
+
+
+ALTER TABLE stg_transactions
+ALTER COLUMN investor_id VARCHAR(100);
+
+ALTER TABLE fact_transactions
+ALTER COLUMN investor_id VARCHAR(100);
+
+
+TRUNCATE TABLE stg_transactions;
+
+BULK INSERT stg_transactions
+FROM 'C:\bluestock_mf_capstone\data\processed\08_investor_transactions.csv'
+WITH (
+    FIRSTROW = 2,
+    FIELDTERMINATOR = ',',
+    ROWTERMINATOR = '0x0a',
+    TABLOCK,
+    CODEPAGE = '65001'
+);
+
+SELECT
+    COUNT(*) AS total_records,
+    MIN(transaction_date) AS earliest_date,
+    MAX(transaction_date) AS latest_date
+FROM stg_transactions;
+
+
+SELECT COUNT(*) AS missing_dates
+FROM stg_transactions s
+LEFT JOIN dim_date d
+    ON s.transaction_date = d.date_key
+WHERE d.date_key IS NULL;
+
+
+SELECT COUNT(*) AS missing_funds
+FROM stg_transactions s
+LEFT JOIN dim_fund f
+    ON s.amfi_code = f.amfi_code
+WHERE f.amfi_code IS NULL;
+
+
+INSERT INTO fact_transactions (
+    investor_id,
+    transaction_date,
+    amfi_code,
+    transaction_type,
+    amount_inr,
+    state,
+    city,
+    city_tier,
+    age_group,
+    gender,
+    annual_income_lakh,
+    payment_mode,
+    kyc_status
+)
+SELECT
+    investor_id,
+    transaction_date,
+    amfi_code,
+    transaction_type,
+    amount_inr,
+    state,
+    city,
+    city_tier,
+    age_group,
+    gender,
+    annual_income_lakh,
+    payment_mode,
+    kyc_status
+FROM stg_transactions;
+
+
+SELECT COUNT(*) AS total_records
+FROM fact_transactions;
+
+
+CREATE TABLE stg_performance (
+    amfi_code BIGINT,
+    scheme_name VARCHAR(255),
+    fund_house VARCHAR(100),
+    category VARCHAR(50),
+    plan_ VARCHAR(50),
+    return_1yr_pct FLOAT,
+    return_3yr_pct FLOAT,
+    return_5yr_pct FLOAT,
+    benchmark_3yr_pct FLOAT,
+    alpha FLOAT,
+    beta FLOAT,
+    sharpe_ratio FLOAT,
+    sortino_ratio FLOAT,
+    std_dev_ann_pct FLOAT,
+    max_drawdown_pct FLOAT,
+    aum_crore FLOAT,
+    expense_ratio_pct FLOAT,
+    morningstar_rating FLOAT,
+    risk_grade VARCHAR(50)
+);
+
+ SELECT COUNT(*) AS missing_funds
+FROM stg_performance s
+LEFT JOIN dim_fund f
+    ON s.amfi_code = f.amfi_code
+WHERE f.amfi_code IS NULL;
+
+INSERT INTO fact_performance (
+    amfi_code,
+    return_1yr_pct,
+    return_3yr_pct,
+    return_5yr_pct,
+    benchmark_3yr_pct,
+    alpha,
+    beta,
+    sharpe_ratio,
+    sortino_ratio,
+    std_dev_ann_pct,
+    max_drawdown_pct,
+    aum_crore,
+    expense_ratio_pct,
+    morningstar_rating,
+    risk_grade
+)
+SELECT
+    amfi_code,
+    return_1yr_pct,
+    return_3yr_pct,
+    return_5yr_pct,
+    benchmark_3yr_pct,
+    alpha,
+    beta,
+    sharpe_ratio,
+    sortino_ratio,
+    std_dev_ann_pct,
+    max_drawdown_pct,
+    aum_crore,
+    expense_ratio_pct,
+    morningstar_rating,
+    risk_grade
+FROM stg_performance;
+
+
+CREATE TABLE stg_aum (
+    date DATE,
+    fund_house VARCHAR(100),
+    aum_lakh_crore DECIMAL(18,4),
+    aum_crore DECIMAL(18,2),
+    num_schemes INT
+);
+"C:\bluestock_mf_capstone\data\processed\03_aum_by_fund_house.csv"
+
+BULK INSERT stg_aum
+FROM 'C:\bluestock_mf_capstone\data\processed\03_aum_by_fund_house.csv'
+WITH (
+    FIRSTROW = 2,
+    FIELDTERMINATOR = ',',
+    ROWTERMINATOR = '0x0a',
+    TABLOCK,
+    CODEPAGE = '65001'
+);
+
+SELECT
+    COUNT(*) AS total_records,
+    MIN(date) AS earliest_date,
+    MAX(date) AS latest_date
+FROM stg_aum;
+
+
+
+SELECT COUNT(*) AS missing_dates
+FROM (
+    SELECT DISTINCT date
+    FROM stg_aum
+) a
+LEFT JOIN dim_date d
+    ON a.date = d.date_key
+WHERE d.date_key IS NULL;
+
+
+SELECT date, fund_house, COUNT(*) AS duplicate_count
+FROM stg_aum
+GROUP BY date, fund_house
+HAVING COUNT(*) > 1;
+
+INSERT INTO fact_aum (
+    date_key,
+    fund_house,
+    aum_lakh_crore,
+    aum_crore,
+    num_schemes
+)
+SELECT
+    date,
+    fund_house,
+    aum_lakh_crore,
+    aum_crore,
+    num_schemes
+FROM stg_aum;
+
+select count(*) from fact_nav
+
+
+
+TRUNCATE TABLE stg_nav_history;
+DELETE FROM fact_nav;
+
+
+BULK INSERT stg_nav_history
+FROM 'C:\bluestock_mf_capstone\data\processed\02_nav_history.csv'
+WITH (
+    FIRSTROW = 2,
+    FIELDTERMINATOR = ',',
+    ROWTERMINATOR = '0x0a',
+    TABLOCK,
+    CODEPAGE = '65001'
+);
+
+SELECT
+    (SELECT COUNT(*)
+     FROM stg_nav_history s
+     LEFT JOIN dim_date d ON s.date = d.date_key
+     WHERE d.date_key IS NULL) AS missing_dates,
+
+    (SELECT COUNT(*)
+     FROM stg_nav_history s
+     LEFT JOIN dim_fund f ON s.amfi_code = f.amfi_code
+     WHERE f.amfi_code IS NULL) AS missing_funds;
+
+
+     INSERT INTO fact_nav (amfi_code, date_key, nav)
+SELECT amfi_code, date, nav
+FROM stg_nav_history;
