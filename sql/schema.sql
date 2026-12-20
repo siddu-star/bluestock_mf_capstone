@@ -656,3 +656,152 @@ SELECT
      INSERT INTO fact_nav (amfi_code, date_key, nav)
 SELECT amfi_code, date, nav
 FROM stg_nav_history;
+
+USE bluestock;
+
+SELECT
+    TABLE_SCHEMA,
+    TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_TYPE = 'BASE TABLE'
+ORDER BY TABLE_NAME;
+
+USE bluestock_mf_capstone;
+GO
+
+SELECT
+    TABLE_NAME,
+    COLUMN_NAME,
+    DATA_TYPE
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME IN (
+    'dim_date',
+    'dim_fund',
+    'fact_aum',
+    'fact_nav',
+    'fact_performance',
+    'fact_transactions'
+)
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+
+
+
+CREATE TABLE dbo.fact_sip_inflows (
+    month DATE PRIMARY KEY,
+    sip_inflow_crore DECIMAL(18,2),
+    active_sip_accounts_crore DECIMAL(18,2),
+    new_sip_accounts_lakh DECIMAL(18,2),
+    sip_aum_lakh_crore DECIMAL(18,2),
+    yoy_growth_pct DECIMAL(10,2)
+);
+GO
+
+INSERT INTO dbo.fact_sip_inflows (
+    month,
+    sip_inflow_crore,
+    active_sip_accounts_crore,
+    new_sip_accounts_lakh,
+    sip_aum_lakh_crore,
+    yoy_growth_pct
+)
+SELECT
+    TRY_CONVERT(DATE, month + '-01'),
+    sip_inflow_crore,
+    active_sip_accounts_crore,
+    new_sip_accounts_lakh,
+    sip_aum_lakh_crore,
+    yoy_growth_pct
+FROM dbo.stg_sip_inflows;
+GO
+
+SELECT * FROM dbo.fact_sip_inflows
+ORDER BY month;
+
+
+SELECT
+    COUNT(*) AS total_rows,
+    MIN(month) AS first_month,
+    MAX(month) AS last_month
+FROM dbo.fact_sip_inflows;
+
+
+
+
+CREATE TABLE dbo.fact_benchmark_indices (
+    date DATE NOT NULL,
+    index_name VARCHAR(100) NOT NULL,
+    close_value DECIMAL(18,4) NOT NULL,
+    CONSTRAINT PK_fact_benchmark_indices
+        PRIMARY KEY (date, index_name)
+);
+
+
+
+BULK INSERT dbo.fact_benchmark_indices
+FROM 'C:\bluestock_mf_capstone\data\processed\10_benchmark_indices.csv'
+WITH (
+    FORMAT = 'CSV',
+    FIRSTROW = 2,
+    TABLOCK
+);
+
+
+SELECT COUNT(*) AS total_rows
+FROM dbo.fact_benchmark_indices;
+
+SELECT TOP 10 *
+FROM dbo.fact_benchmark_indices
+ORDER BY date;
+
+
+
+CREATE TABLE dbo.stg_benchmark_indices (
+    date DATE,
+    index_name VARCHAR(100),
+    close_value DECIMAL(18,4)
+);
+
+
+BULK INSERT dbo.stg_benchmark_indices
+FROM 'C:\bluestock_mf_capstone\data\processed\10_benchmark_indices.csv'
+WITH (
+    FIRSTROW = 2,
+    FIELDTERMINATOR = ',',
+    ROWTERMINATOR = '0x0a',
+    TABLOCK
+);
+GO
+
+SELECT COUNT(*) AS total_rows
+FROM dbo.stg_benchmark_indices;
+
+
+INSERT INTO dbo.fact_benchmark_indices (
+    date,
+    index_name,
+    close_value
+)
+SELECT
+    TRY_CONVERT(DATE, date),
+    index_name,
+    close_value
+FROM dbo.stg_benchmark_indices;
+GO
+
+SELECT COUNT(*) AS total_rows
+FROM dbo.fact_benchmark_indices;
+
+
+DROP TABLE IF EXISTS
+    dbo.stg_aum,
+    dbo.stg_nav_history,
+    dbo.stg_performance,
+    dbo.stg_sip_inflows,
+    dbo.stg_transactions,
+    dbo.stg_benchmark_indices;
+
+
+    SELECT TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'dbo'
+ORDER BY TABLE_NAME;
