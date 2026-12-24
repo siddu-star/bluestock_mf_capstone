@@ -1,8 +1,4 @@
-"""Optional NAV retrieval helpers using the public MFAPI endpoint.
 
-This module is deliberately excluded from the default pipeline so that normal
-pipeline runs are reproducible and do not depend on network availability.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +25,6 @@ DEFAULT_SCHEMES = {
 def fetch_scheme_nav(
     scheme_code: str, timeout: int = 30, session: requests.Session | None = None
 ) -> pd.DataFrame:
-    """Fetch one scheme's NAV history and return it as a DataFrame."""
     client = session or requests.Session()
     response = client.get(MFAPI_URL.format(scheme_code=scheme_code), timeout=timeout)
     response.raise_for_status()
@@ -45,7 +40,6 @@ def fetch_scheme_nav(
 def fetch_default_schemes(
     output_dir: Path = RAW_DIR, schemes: dict[str, str] | None = None
 ) -> dict[str, int]:
-    """Fetch configured schemes, save CSV files, and return saved row counts."""
     output_dir.mkdir(parents=True, exist_ok=True)
     saved: dict[str, int] = {}
     for fund_name, scheme_code in (schemes or DEFAULT_SCHEMES).items():
@@ -58,7 +52,6 @@ def fetch_default_schemes(
 
 
 def main() -> None:
-    """Fetch the default NAV sample when this optional script is run directly."""
     fetch_default_schemes()
 
 

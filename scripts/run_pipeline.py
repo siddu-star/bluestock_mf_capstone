@@ -1,14 +1,4 @@
-"""Master entry point for the Bluestock Mutual Fund Analytics pipeline.
-
-Run from the project root with:
-    python run_pipeline.py
-
-Optional live NAV downloads are intentionally disabled by default. Use
---fetch-live-nav only when a network refresh is explicitly required.
-"""
-
 from __future__ import annotations
-
 import argparse
 import logging
 import sys
@@ -24,7 +14,6 @@ from etl_pipeline import run_cleaning
 from compute_metrics import run_metrics
 from recommender import create_shortlist
 from live_nav_fetch import fetch_default_schemes
-
 LOGGER = logging.getLogger("bluestock.pipeline")
 
 

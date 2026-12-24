@@ -1,10 +1,7 @@
-"""Calculate scheme scorecards and benchmark-relative metrics from processed data."""
-
 from __future__ import annotations
 
 import logging
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
@@ -12,12 +9,9 @@ LOGGER = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data" / "processed"
 REPORT_DIR = PROJECT_ROOT / "reports"
-
-
 def _percentile_rank(values: pd.Series, higher_is_better: bool = True) -> pd.Series:
     """Return percentile ranks on a 0–1 scale with direction made explicit."""
     return values.rank(pct=True, ascending=higher_is_better, method="average")
-
 
 def build_scorecard(
     performance_path: Path = DATA_DIR / "07_scheme_performance.csv",
