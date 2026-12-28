@@ -33,3 +33,63 @@ def main() -> None:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     main()
+
+
+
+
+
+
+def create_risk_recommendations(
+    scorecard_path: Path = SCORECARD_PATH,
+    risk_appetite: str = "Moderate",
+    top_n: int = 3,
+) -> pd.DataFrame:
+
+    risk_mapping = {
+        "Low": ["Low"],
+        "Moderate": ["Moderate"],
+        "High": ["High", "Moderately High", "Very High"],
+    }
+
+    if risk_appetite not in risk_mapping:
+        raise ValueError("Choose Low, Moderate, or High")
+
+    if top_n < 1:
+        raise ValueError("top_n must be at least 1")
+
+    frame = pd.read_csv(scorecard_path)
+
+    performance = pd.read_csv(
+        PROJECT_ROOT / "data" / "raw" / "07_scheme_performance.csv"
+    )
+
+    frame = frame.merge(
+        performance[["amfi_code", "risk_grade"]],
+        on="amfi_code",
+        how="left"
+    )
+
+    required = {"risk_grade", "sharpe_ratio"}
+
+    if not required.issubset(frame.columns):
+        raise ValueError(
+            f"Scorecard must contain {required} columns"
+        )
+
+    recommendations = (
+        frame[
+            frame["risk_grade"].isin(risk_mapping[risk_appetite])
+        ]
+        .dropna(subset=["sharpe_ratio"])
+        .sort_values("sharpe_ratio", ascending=False)
+        .head(top_n)
+        .copy()
+    )
+
+    recommendations.insert(
+        0,
+        "recommendation_rank",
+        range(1, len(recommendations) + 1)
+    )
+
+    return recommendations
